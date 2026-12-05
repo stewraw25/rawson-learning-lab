@@ -1,4 +1,4 @@
-# Weekly notes — 28 November 2026
+# Weekly notes — 5 December 2026
 
 Nothing here is live until Stewart merges it. Saved progress was not reset, and this week’s checks did not write to the family’s cloud copy.
 
