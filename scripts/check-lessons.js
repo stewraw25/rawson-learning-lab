@@ -739,6 +739,48 @@ checkMiniLessonsAndProgressGuard();
   if (fresh.size < 350) fail("this week added too few questions (" + fresh.size + ")");
 })();
 
+(function questionsChangeEachAttempt() {
+  // The same lesson must not hand out the same questions in the same order every time.
+  const profile = defaultProfile("george");
+  state = { profiles: { george: profile, bella: defaultProfile("bella") }, activeLearner: "george" };
+  const lessons = [
+    ["maths", "operations", 2],
+    ["maths", "y-add", 2],
+    ["english", "grammar", 1],
+    ["science", "physics", 1],
+  ];
+  for (const [subject, skillId, stage] of lessons) {
+    const orders = new Set();
+    for (let i = 0; i < 8; i++) {
+      const s = createTutorSession(subject, skillId, "george", stage);
+      orders.add(((s && s.queue) || []).map((q) => q.q).join("|"));
+    }
+    if (orders.size < 2) fail(subject + " " + skillId + " gives the same questions in the same order every time");
+  }
+  // Fresh-number sums must be worked out correctly.
+  const sums = [];
+  for (let i = 0; i < 20; i++) {
+    const s = createTutorSession("maths", "operations", "george", 2);
+    ((s && s.queue) || []).filter((q) => q._gen).forEach((q) => sums.push(q));
+  }
+  if (!sums.length) fail("no fresh-number sums were generated");
+  sums.forEach((q) => {
+    const m = q.q.match(/^What is (\\d+) ([+−×÷]) (\\d+)\\?$/);
+    if (!m) return fail("odd generated question: " + q.q);
+    const a = Number(m[1]);
+    const b = Number(m[3]);
+    const want = m[2] === "+" ? a + b : m[2] === "−" ? a - b : m[2] === "×" ? a * b : a / b;
+    const shown = q.type === "multi" ? q.options[q.answer] : q.answer;
+    if (!Number.isInteger(want) || want < 0 || String(shown) !== String(want)) {
+      fail("generated sum has the wrong answer: " + q.q + " -> " + shown);
+    }
+  });
+  // Karting needs enough questions in a lesson to shuffle and resume.
+  const mod = getTeachModule("karting", "safety", 1, "george");
+  const q0 = buildAdaptivePracticeQueue(mod, profile, "karting", { skillId: "safety", stage: 1, learnerId: "george" });
+  if (q0.length < 3) fail("karting safety has too few questions to test resume");
+})();
+
 (function weekSixIsOffered() {
   const profile = defaultProfile("george");
   state = { profiles: { george: profile, bella: defaultProfile("bella") }, activeLearner: "george" };

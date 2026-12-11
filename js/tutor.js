@@ -552,7 +552,11 @@ function buildAdaptivePracticeQueue(mod, profile, subject, extra) {
     return fp && !mastered.has(fp);
   });
   if (extra.deliberate) {
-    return dedupeQuestionQueue(pool).map((q) => ({ ...q, _deliberate: true, _src: "lap" }));
+    return _genShuffle(dedupeQuestionQueue(pool)).map((q) => ({
+      ...q,
+      _deliberate: true,
+      _src: "lap",
+    }));
   }
   // A question already got right stays retired. Asking it again is a practice go.
   // Easier stays on the warm-ups. A pile of unseen GCSE questions must not

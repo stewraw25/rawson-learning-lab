@@ -216,7 +216,13 @@ function buildJourneyQueue(mod, profile, subject, extra) {
     pool.sort((a, b) => a._diff - b._diff || a._i - b._i);
   }
   if (mode === "lap") {
-    return pool.slice(0, 4).map((q) => ({ ...q, _deliberate: true, _src: "lap" }));
+    // A different four each lap, not always the first four of the lesson.
+    const shuffled = pool.slice();
+    for (let i = shuffled.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+    }
+    return shuffled.slice(0, 4).map((q) => ({ ...q, _deliberate: true, _src: "lap" }));
   }
   const log = ensureJourney(profile, subject);
   const correct = new Set(log.correct || []);
