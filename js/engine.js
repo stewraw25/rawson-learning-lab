@@ -529,7 +529,9 @@ function rememberAskedQuestions(profile, subject, questions) {
     if (idx >= 0) list.splice(idx, 1);
     list.push(fp);
   }
-  while (list.length > 40) list.shift();
+  // Long enough to cover several lessons of the same subject, so a new attempt
+  // starts on questions the child has not just seen.
+  while (list.length > 120) list.shift();
   profile.updatedAt = Date.now();
 }
 
@@ -1574,7 +1576,7 @@ function mergeProfiles(localP, remoteP, learnerId) {
         ...((R.recentQuestions && R.recentQuestions[sub]) || []),
       ]),
     ];
-    out.recentQuestions[sub] = merged.slice(-40);
+    out.recentQuestions[sub] = merged.slice(-120);
   }
   out.masteredQs = {};
   for (const sub of new Set([

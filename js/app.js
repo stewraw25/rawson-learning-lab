@@ -902,6 +902,19 @@ function stillOnScreen(seq) {
   return seq === navSeq;
 }
 
+/** When a new question appears, show it from the top. Without this a phone left
+ *  scrolled down by the last question's feedback shows the middle of the next one. */
+let lastQuestionKey = "";
+function scrollToTopOnNewQuestion(key) {
+  if (key === lastQuestionKey) return;
+  lastQuestionKey = key;
+  try {
+    window.scrollTo(0, 0);
+  } catch (_) {
+    /* ignore */
+  }
+}
+
 function leaveLessonToSubject(subject, session) {
   if (session && typeof persistQuizSession === "function") persistQuizSession(session);
   liveLesson = null;
@@ -2062,6 +2075,7 @@ function renderPower5({ subject }) {
   }
 
   function paint() {
+    scrollToTopOnNewQuestion(`power5:${subject}:${index}`);
     cleanupP5();
     const q = qs[index];
     const pct = Math.round((index / qs.length) * 100);
@@ -2505,7 +2519,8 @@ function renderExam({ subject, packStage, mode, questions, title, minutes }) {
       return go("subject", { subject });
     }
     pack = EXAM_PACKS[subject][packStage];
-    qs = pack.questions || [];
+    // New order each time, so a workout does not open on the same question every attempt.
+    qs = shuffleArray((pack.questions || []).slice());
     packTitle = pack.title;
     if (isTimed) minutesLeft = minutes || pack.timedMinutes || Math.max(8, Math.ceil(qs.length * 1.2));
   } else {
@@ -2575,6 +2590,7 @@ function renderExam({ subject, packStage, mode, questions, title, minutes }) {
   }
 
   function paint() {
+    scrollToTopOnNewQuestion(`exam:${subject}:${packStage}:${mode}:${index}`);
     const q = qs[index];
     const pct = Math.round((index / qs.length) * 100);
     const modeLabel = isTimed
@@ -3530,6 +3546,7 @@ function renderDiagnostic({ subject }) {
   liveDiag = { key: diagKey, finished: false, paint: null, persist: persistDiag };
 
   function paint() {
+    scrollToTopOnNewQuestion(`diag:${diagKey}:${index}`);
     const q = qs[index];
     if (!q) {
       finish();
@@ -4163,6 +4180,7 @@ function renderLesson({ subject, skillId, stage }) {
   }
 
   function paint() {
+    scrollToTopOnNewQuestion(`lesson:${liveKey}:${session.phase}:${session.practiceIndex}:${session.prereqIndex || 0}:${session.guidedIndex || 0}:${session.exampleStep || 0}`);
     if (session.finished || session.phase === "complete") {
       finishSession();
       return;

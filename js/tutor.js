@@ -362,6 +362,107 @@ function dedupeQuestionQueue(queue) {
   });
 }
 
+/* —— Fresh numbers for plain sums ——
+ * "What is 6 + 7?" style questions are templates. Each time a lesson is built,
+ * a couple of new versions with different numbers are added to the pool, so the
+ * same lesson does not hand out the same sums every attempt. The answer is
+ * always computed here, never copied from the question it came from. */
+function _genInt(lo, hi) {
+  lo = Math.ceil(lo);
+  hi = Math.floor(hi);
+  if (hi < lo) return lo;
+  return lo + Math.floor(Math.random() * (hi - lo + 1));
+}
+
+function _genAround(n, lo) {
+  // Same size of number as the original: roughly 50% to 160%.
+  return _genInt(Math.max(lo, Math.ceil(n * 0.5)), Math.max(lo, Math.floor(n * 1.6) + 1));
+}
+
+function _genShuffle(arr) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function arithmeticVariant(q) {
+  if (!q || typeof q.q !== "string") return null;
+  const m = q.q.match(/^What is (\d+) ([+−×÷]) (\d+)\?$/);
+  if (!m) return null;
+  const a = Number(m[1]);
+  const op = m[2];
+  const b = Number(m[3]);
+  const calc = (x, y) =>
+    op === "+" ? x + y : op === "−" ? x - y : op === "×" ? x * y : y ? x / y : NaN;
+  const c = calc(a, b);
+  if (!Number.isInteger(c) || c < 0) return null;
+  // Only copy the shape of a question whose own answer is right.
+  const shown = q.type === "multi" ? (q.options || [])[q.answer] : q.answer;
+  if (String(shown) !== String(c)) return null;
+  let na = a;
+  let nb = b;
+  for (let tries = 0; tries < 30; tries++) {
+    if (op === "+") {
+      na = _genAround(a, 1);
+      nb = _genAround(b, 1);
+      const cap = a + b <= 20 ? 20 : Math.ceil((a + b) * 1.6);
+      if (na + nb > cap) continue;
+    } else if (op === "−") {
+      na = _genAround(a, 2);
+      nb = _genAround(b, 1);
+      const cap = a <= 20 ? 20 : Math.ceil(a * 1.6);
+      if (na > cap || nb >= na) continue;
+    } else if (op === "×") {
+      if (a <= 12 && b <= 12) {
+        na = _genInt(2, 12);
+        nb = _genInt(2, 12);
+      } else {
+        na = _genAround(a, 2);
+        nb = _genAround(b, 2);
+      }
+    } else {
+      const quo = a / b;
+      const nbb = b <= 12 ? _genInt(2, 12) : _genAround(b, 2);
+      const nq = quo <= 12 ? _genInt(2, 12) : _genAround(quo, 2);
+      nb = nbb;
+      na = nbb * nq;
+    }
+    if (na === a && nb === b) continue;
+    if (op === "+" && na === b && nb === a) continue;
+    if (op === "×" && na === b && nb === a) continue;
+    break;
+  }
+  if (na === a && nb === b) return null;
+  const nc = calc(na, nb);
+  if (!Number.isInteger(nc) || nc < 0) return null;
+  const text = `What is ${na} ${op} ${nb}?`;
+  const v = { ...q, q: text, explain: `${na} ${op} ${nb} = ${nc}.`, _gen: true };
+  delete v.accept;
+  delete v.week;
+  if (q.type === "multi") {
+    const wrong = new Set();
+    const near = [nc + 1, nc - 1, nc + 2, nc - 2, nc + 10, nc - 10, op === "+" ? Math.abs(na - nb) : na + nb];
+    for (const n of _genShuffle(near)) {
+      if (Number.isInteger(n) && n >= 0 && n !== nc) wrong.add(n);
+      if (wrong.size >= 3) break;
+    }
+    let k = 1;
+    while (wrong.size < 3) {
+      if (nc + 3 + k !== nc) wrong.add(nc + 3 + k);
+      k++;
+    }
+    const opts = _genShuffle([nc, ...wrong]).map(String);
+    v.options = opts;
+    v.answer = opts.indexOf(String(nc));
+  } else {
+    v.answer = String(nc);
+  }
+  return v;
+}
+
 /**
  * Build practice queue from THIS stage’s teach bank only.
  * Getting better does not pull later-stage questions — Unlock does that.
@@ -420,6 +521,17 @@ function buildAdaptivePracticeQueue(mod, profile, subject, extra) {
     })),
   ];
   pool = dedupeQuestionQueue(pool);
+  // Fresh-number versions of plain sums (see arithmeticVariant).
+  if (subject === "maths") {
+    const extras = [];
+    for (const q of pool) {
+      for (let k = 0; k < 2; k++) {
+        const v = arithmeticVariant(q);
+        if (v) extras.push(v);
+      }
+    }
+    if (extras.length) pool = dedupeQuestionQueue([...pool, ...extras]);
+  }
 
   const mastered = new Set(
     profile &&
@@ -433,18 +545,14 @@ function buildAdaptivePracticeQueue(mod, profile, subject, extra) {
       ? ensureRecentQuestions(profile, subject)
       : []
   );
+  // Questions seen lately are not thrown away: they are just used last.
+  pool = pool.map((q) => ({ ...q, _recent: recent.has(_qSeenFp(q)) }));
   let fresh = pool.filter((q) => {
     const fp = _qSeenFp(q);
-    return fp && !mastered.has(fp) && !recent.has(fp);
+    return fp && !mastered.has(fp);
   });
   if (extra.deliberate) {
     return dedupeQuestionQueue(pool).map((q) => ({ ...q, _deliberate: true, _src: "lap" }));
-  }
-  if (fresh.length < 3) {
-    fresh = pool.filter((q) => {
-      const fp = _qSeenFp(q);
-      return fp && !mastered.has(fp);
-    });
   }
   // A question already got right stays retired. Asking it again is a practice go.
   // Easier stays on the warm-ups. A pile of unseen GCSE questions must not
@@ -490,13 +598,18 @@ function _rampOf(q, index, total, listHasExplicit) {
 }
 
 function _orderRamp(items) {
+  // Easy to hard stays. Inside one step, questions not seen lately come first,
+  // then the order is shuffled, so each attempt starts differently.
   return (items || [])
-    .map((q, i) => ({ q, i }))
+    .map((q) => ({ q, r: Math.random() }))
     .sort((a, b) => {
       const ra = Number(a.q && a.q._ramp) || 0;
       const rb = Number(b.q && b.q._ramp) || 0;
       if (ra !== rb) return ra - rb;
-      return a.i - b.i;
+      const sa = a.q && a.q._recent ? 1 : 0;
+      const sb = b.q && b.q._recent ? 1 : 0;
+      if (sa !== sb) return sa - sb;
+      return a.r - b.r;
     })
     .map((x) => x.q);
 }
@@ -526,8 +639,16 @@ function _pickRamp(sorted, level) {
   // Easier only keeps the gentle week questions (First steps), not the step up.
   const weekQs = sorted
     .filter((q) => q && q.week)
-    .slice()
-    .sort((a, b) => (Number(b.week) || 0) - (Number(a.week) || 0));
+    .map((q) => ({ q, r: Math.random() }))
+    .sort((a, b) => {
+      const sa = a.q._recent ? 1 : 0;
+      const sb = b.q._recent ? 1 : 0;
+      if (sa !== sb) return sa - sb;
+      const wk = (Number(b.q.week) || 0) - (Number(a.q.week) || 0);
+      if (wk) return wk;
+      return a.r - b.r;
+    })
+    .map((x) => x.q);
   const weeks = [];
   const seenWeek = new Set();
   for (const q of weekQs) {
@@ -622,6 +743,7 @@ function createTutorSession(subject, skillId, learnerId, stageNum) {
   if (typeof getMiniLesson === "function" && getMiniLesson(subject, skillId, stage)) {
     session.phase = "goal";
   }
+  const resumeFps = []; // fingerprints from the question they were on, in order
   // Resume mid-quiz if the screen remounted (this was sending kids back to Q1)
   if (typeof sessionStorage !== "undefined") {
     try {
@@ -638,6 +760,13 @@ function createTutorSession(subject, skillId, learnerId, stageNum) {
         ) {
           session.phase = saved.phase;
           session.practiceIndex = Number(saved.practiceIndex) || 0;
+          // Remember which question they were on, so a rebuilt queue can find it again.
+          if (Array.isArray(saved.queue)) {
+            saved.queue.slice(Number(saved.practiceIndex) || 0).forEach((q) => {
+              const fp = _qSeenFp(q);
+              if (fp && !resumeFps.includes(fp)) resumeFps.push(fp);
+            });
+          }
           session.practiceCorrect = Number(saved.practiceCorrect) || 0;
           session.practiceTotal = Number(saved.practiceTotal) || 0;
           session.wrongStreak = Number(saved.wrongStreak) || 0;
@@ -674,7 +803,18 @@ function createTutorSession(subject, skillId, learnerId, stageNum) {
       stage,
       learnerId,
     });
-    session.practiceIndex = 0;
+    // Go back to the question they were on, not to the top of the list.
+    // Questions already got right have dropped out of the rebuilt queue, so the
+    // first one still ahead of them is where they were.
+    let at = 0;
+    for (const fp of resumeFps) {
+      const found = session.queue.findIndex((q) => _qSeenFp(q) === fp);
+      if (found >= 0) {
+        at = found;
+        break;
+      }
+    }
+    session.practiceIndex = at;
     if (phase === "teach" || phase === "example") session.phase = phase;
   }
   return session;
@@ -711,6 +851,21 @@ function sessionProgress(session) {
 function handlePracticeAnswer(session, question, userAnswer) {
   const ok = checkAnswer(question, userAnswer);
   session.practiceTotal++;
+  // Count it as seen straight away, so leaving a lesson half way and coming
+  // back later does not start on the same questions again.
+  try {
+    if (
+      typeof state !== "undefined" &&
+      state.profiles &&
+      session.learnerId &&
+      state.profiles[session.learnerId] &&
+      typeof rememberAskedQuestions === "function"
+    ) {
+      rememberAskedQuestions(state.profiles[session.learnerId], session.subject, [question]);
+    }
+  } catch (_) {
+    /* ignore */
+  }
   session.history.push({
     q: question.q,
     ok,
@@ -1074,6 +1229,10 @@ function advanceAfterAnswer(session, wasCorrect) {
       session.helpShownForIndex[idx] = true;
       const already = new Set(
         (session.queue || []).map((q) => _qFp(q)).filter(Boolean)
+      );
+      // A teach-along question already asked in this lesson is not a fresh help question.
+      miniLessonQuestionFps(session.subject, session.skillId, session.stage || 1).forEach((fp) =>
+        already.add(fp)
       );
       const stage = Number(session.stage) || 1;
       const mainFps = _mainFingerprints(mod);
