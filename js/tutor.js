@@ -614,6 +614,11 @@ function _orderRamp(items) {
     .map((x) => x.q);
 }
 
+function _unseenFirstShuffle(items) {
+  const a = _genShuffle(items || []);
+  return [...a.filter((q) => !(q && q._recent)), ...a.filter((q) => q && q._recent)];
+}
+
 /** Always begin with the easiest questions, then climb. Level only changes how far. */
 function _pickRamp(sorted, level) {
   const warm = sorted.filter((q) => Number(q._ramp) <= 0);
@@ -623,7 +628,9 @@ function _pickRamp(sorted, level) {
   const lv = Number(level) || 0;
   // Easier stays on gentle questions. One "middle" item on stage 4 is still GCSE
   // (the jump from 4 × 2 straight to gradient).
-  const open = [...warm.slice(0, 2), ...easy.slice(0, lv <= -2 ? 6 : 4)];
+  // The gentle opening questions can come in any order, so a lesson does not
+  // always open on the same one. Ones not seen lately go first.
+  const open = _unseenFirstShuffle([...warm.slice(0, 2), ...easy.slice(0, lv <= -2 ? 6 : 4)]);
   let rest;
   if (lv <= -2) rest = open.slice();
   else if (lv === -1) rest = [...open, ...mid.slice(0, 1)];
@@ -634,9 +641,9 @@ function _pickRamp(sorted, level) {
     const gentleOnly = lv <= -2 ? sorted.filter((q) => Number(q._ramp) <= 1) : [];
     rest = (gentleOnly.length ? gentleOnly : sorted).slice(0, 4);
   }
-  const plain = rest.filter((q) => !(q && q.week));
-  // Newest week first, so this week is not hidden behind last week.
-  // Easier only keeps the gentle week questions (First steps), not the step up.
+  // This week's fresh questions sit in the steps like any other question, and at
+  // least two of them are always in the set (not seen lately first, then newest
+  // week). Easier only keeps the gentle week questions, not the step up.
   const weekQs = sorted
     .filter((q) => q && q.week)
     .map((q) => ({ q, r: Math.random() }))
@@ -649,18 +656,37 @@ function _pickRamp(sorted, level) {
       return a.r - b.r;
     })
     .map((x) => x.q);
-  const weeks = [];
-  const seenWeek = new Set();
-  for (const q of weekQs) {
-    if (lv < 0 && Number(q._ramp) > 1) continue;
-    const fp = _qSeenFp(q);
-    if (!fp || seenWeek.has(fp)) continue;
-    if (weeks.length >= 4) break;
-    weeks.push(q);
-    seenWeek.add(fp);
+  // Guaranteed: the two best week questions (not seen lately, newest week first)
+  // plus one from an older week, so last week is not wiped either.
+  const usable = weekQs.filter((q) => !(lv < 0 && Number(q._ramp) > 1));
+  const wanted = usable.slice(0, 2);
+  if (wanted.length) {
+    const older = usable.find((q) => Number(q.week) !== Number(wanted[0].week));
+    if (older) wanted.push(older);
   }
-  const room = 8 - weeks.length;
-  return [...plain.slice(0, Math.max(0, room)), ...weeks];
+  const have = new Set(rest.map((q) => _qSeenFp(q)).filter(Boolean));
+  const extra = [];
+  for (const q of wanted) {
+    const fp = _qSeenFp(q);
+    if (!fp || have.has(fp)) continue;
+    have.add(fp);
+    extra.push(q);
+  }
+  const room = 8 - extra.length;
+  const out = [...rest.slice(0, Math.max(0, room)), ...extra];
+  // Newest week's questions come before older weeks' ones, in the slots the
+  // week questions already hold.
+  const slots = [];
+  out.forEach((q, i) => {
+    if (q && q.week) slots.push(i);
+  });
+  const sortedWeeks = slots
+    .map((i) => out[i])
+    .sort((a, b) => (Number(b.week) || 0) - (Number(a.week) || 0));
+  slots.forEach((i, k) => {
+    out[i] = sortedWeeks[k];
+  });
+  return out;
 }
 
 function miniLessonQuestionFps(subject, skillId, stage) {
