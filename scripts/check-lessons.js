@@ -53,6 +53,7 @@ const FILES = [
   "js/week5-content.js",
   "js/week6-content.js",
   "js/week7-content.js",
+  "js/week8-content.js",
   "js/week9-content.js",
   "js/report-problem.js",
 ];
@@ -795,7 +796,7 @@ checkMiniLessonsAndProgressGuard();
   const secure = createTutorSession("maths", "number", "bella", 3);
   const secureWeeks = ((secure && secure.queue) || []).filter((q) => Number(q.week) === 9);
   if (!secureWeeks.length) fail("Secure maths does not offer this week's questions");
-  const stillThere = ((secure && secure.queue) || []).some((q) => Number(q.week) === 7);
+  const stillThere = ((secure && secure.queue) || []).some((q) => Number(q.week) === 8);
   if (!stillThere) fail("last week's Secure questions were wiped");
   const cheer = createTutorSession("karting", "k-cheer", "george", 1);
   const cheerWeeks = ((cheer && cheer.queue) || []).filter((q) => Number(q.week) === 9);
@@ -1122,6 +1123,7 @@ if (!indexSrc.includes("js/week4-content.js")) wiring.push("index.html does not 
 if (!indexSrc.includes("js/week5-content.js")) wiring.push("index.html does not load week5-content.js");
 if (!indexSrc.includes("js/week6-content.js")) wiring.push("index.html does not load week6-content.js");
 if (!indexSrc.includes("js/week7-content.js")) wiring.push("index.html does not load week7-content.js");
+if (!indexSrc.includes("js/week8-content.js")) wiring.push("index.html does not load week8-content.js");
 if (!indexSrc.includes("js/week9-content.js")) wiring.push("index.html does not load week9-content.js");
 if (!indexSrc.includes("js/stage2.js")) wiring.push("index.html does not load stage2.js");
 if (!indexSrc.includes("js/lesson-videos.js")) wiring.push("index.html does not load lesson-videos.js");

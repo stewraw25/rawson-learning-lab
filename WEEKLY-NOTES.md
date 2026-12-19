@@ -4,7 +4,7 @@ Nothing here is live until Stewart merges it. Saved progress was not reset, and 
 
 No problem reports arrived from the “Something’s wrong” button between 12 and 19 December. The button still opens on a lesson, keeps a note on this device, and can email Stewart.
 
-The 12 December week is still waiting in its own pull request. This week’s questions were checked against that unmerged set as well as the live lessons, so the two weeks do not share a question.
+The 12 December week is now on main. This week’s questions were checked against that set as well as the older live lessons, so the two weeks do not share a question.
 
 ## Checked
 
