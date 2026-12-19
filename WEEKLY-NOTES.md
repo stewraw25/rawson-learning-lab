@@ -1,8 +1,8 @@
-# Weekly notes — 5 December 2026
+# Weekly notes — 12 December 2026
 
 Nothing here is live until Stewart merges it. Saved progress was not reset, and this week’s checks did not write to the family’s cloud copy.
 
-No problem reports arrived from the “Something’s wrong” button this week. The button still opens on a lesson, keeps a note on this device, and can email Stewart.
+No problem reports arrived from the “Something’s wrong” button between 5 and 12 December. The button still opens on a lesson, keeps a note on this device, and can email Stewart.
 
 ## Checked
 
