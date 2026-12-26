@@ -55,6 +55,7 @@ const FILES = [
   "js/week7-content.js",
   "js/week8-content.js",
   "js/week9-content.js",
+  "js/week10-content.js",
   "js/report-problem.js",
 ];
 
@@ -702,14 +703,14 @@ function checkMiniLessonsAndProgressGuard() {
 checkMiniLessonsAndProgressGuard();
 
 
-(function weekNineDoesNotRepeat() {
+(function weekTenDoesNotRepeat() {
   const older = new Set();
   const fresh = new Set();
   function note(q) {
     if (!q || !q.q) return;
     const id = questionFingerprint(q);
     if (!id) return;
-    if (Number(q.week) === 9) fresh.add(id);
+    if (Number(q.week) === 10) fresh.add(id);
     else older.add(id);
   }
   Object.keys(SKILLS || {}).forEach((subject) => {
@@ -783,30 +784,30 @@ checkMiniLessonsAndProgressGuard();
   if (q0.length < 3) fail("karting safety has too few questions to test resume");
 })();
 
-(function weekNineIsOffered() {
+(function weekTenIsOffered() {
   const profile = defaultProfile("george");
   state = { profiles: { george: profile, bella: defaultProfile("bella") }, activeLearner: "george" };
   const easy = createTutorSession("maths", "number", "george", 1);
-  const easyWeeks = ((easy && easy.queue) || []).filter((q) => Number(q.week) === 9);
+  const easyWeeks = ((easy && easy.queue) || []).filter((q) => Number(q.week) === 10);
   if (!easyWeeks.length) fail("First steps maths does not offer this week's questions");
   const firstWeek = ((easy && easy.queue) || []).find((q) => q && q.week);
-  if (!firstWeek || Number(firstWeek.week) !== 9) {
+  if (!firstWeek || Number(firstWeek.week) !== 10) {
     fail("newest week is not offered before older weeks");
   }
   const secure = createTutorSession("maths", "number", "bella", 3);
-  const secureWeeks = ((secure && secure.queue) || []).filter((q) => Number(q.week) === 9);
+  const secureWeeks = ((secure && secure.queue) || []).filter((q) => Number(q.week) === 10);
   if (!secureWeeks.length) fail("Secure maths does not offer this week's questions");
-  const stillThere = ((secure && secure.queue) || []).some((q) => Number(q.week) === 8);
+  const stillThere = ((secure && secure.queue) || []).some((q) => Number(q.week) === 9);
   if (!stillThere) fail("last week's Secure questions were wiped");
   const cheer = createTutorSession("karting", "k-cheer", "george", 1);
-  const cheerWeeks = ((cheer && cheer.queue) || []).filter((q) => Number(q.week) === 9);
+  const cheerWeeks = ((cheer && cheer.queue) || []).filter((q) => Number(q.week) === 10);
   if (!cheerWeeks.length) fail("Cheering from the safe side does not offer this week's questions");
   const saved = savedStageProgress(profile, "karting", 1);
   if (!saved || saved.name !== "First laps") fail("a new karting lesson should still name the level First laps");
 
   setDifficultyChoice(profile, "maths", "easier");
   const gentle = createTutorSession("maths", "number", "george", 1);
-  const gentleWeeks = ((gentle && gentle.queue) || []).filter((q) => Number(q.week) === 9);
+  const gentleWeeks = ((gentle && gentle.queue) || []).filter((q) => Number(q.week) === 10);
   if (!gentleWeeks.length) fail("easier First steps does not offer this week's easy questions");
   const gentleHard = ((gentle && gentle.queue) || []).filter((q) => Number(q._stage) >= 4);
   if (gentleHard.length) fail("easier First steps pulled a later-stage question");
@@ -1125,6 +1126,7 @@ if (!indexSrc.includes("js/week6-content.js")) wiring.push("index.html does not 
 if (!indexSrc.includes("js/week7-content.js")) wiring.push("index.html does not load week7-content.js");
 if (!indexSrc.includes("js/week8-content.js")) wiring.push("index.html does not load week8-content.js");
 if (!indexSrc.includes("js/week9-content.js")) wiring.push("index.html does not load week9-content.js");
+if (!indexSrc.includes("js/week10-content.js")) wiring.push("index.html does not load week10-content.js");
 if (!indexSrc.includes("js/stage2.js")) wiring.push("index.html does not load stage2.js");
 if (!indexSrc.includes("js/lesson-videos.js")) wiring.push("index.html does not load lesson-videos.js");
 if (!indexSrc.includes("js/maths-minis.js")) wiring.push("index.html does not load maths-minis.js");
